@@ -1,5 +1,5 @@
 /* Guarda la web en el móvil para que abra rápido y funcione como app */
-const VERSION = "luz-v1";
+const VERSION = "luz-v2";
 const ARCHIVOS = ["./", "index.html", "historico.html", "instalar.html", "luz.js", "estilo.css",
   "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
