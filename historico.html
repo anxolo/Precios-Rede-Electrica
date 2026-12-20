@@ -51,35 +51,46 @@ let rango = "30", fechaElegida = null;
 const addDias = (f, n) => { const d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const fechaBonita = (f, larga) => new Date(f + "T12:00:00Z").toLocaleDateString(LOC(), {day: "numeric", month: larga ? "long" : "short", timeZone: "UTC"});
 
-async function cargarRango(ini, fin, trunc) {
-  const clave = "r" + ini + fin + trunc;
-  if (cache[clave]) return cache[clave];
-  const r = await fetch(`${API}?start_date=${ini}T00:00&end_date=${fin}T23:59&time_trunc=${trunc}`);
-  if (!r.ok) throw new Error("http " + r.status);
-  const v = buscarPVPC(await r.json()).map(x => ({f: x.datetime.slice(0, trunc === "month" ? 7 : 10), p: x.value / 1000}));
-  return (cache[clave] = v);
+/* La API solo da precios por horas, así que la media de cada día se calcula aquí.
+   Un día pasado ya no cambia: se guarda en el móvil para no pedirlo otra vez. */
+async function mediaDia(f) {
+  try { const g = localStorage.getItem("luz-dia-" + f); if (g) return parseFloat(g); } catch (e) {}
+  const datos = await cargar(f);
+  const m = datos.reduce((s, d) => s + d.p, 0) / datos.length;
+  try { localStorage.setItem("luz-dia-" + f, String(m)); } catch (e) {}
+  return m;
+}
+async function mediasPeriodo(dias) {
+  const res = []; let i = 0, ultimo = null;
+  const obrero = async () => {
+    while (i < dias.length) {
+      const k = i++;
+      try { res[k] = {f: dias[k], p: await mediaDia(dias[k])}; } catch (e) { ultimo = e; }
+    }
+  };
+  await Promise.all([obrero(), obrero(), obrero(), obrero(), obrero()]);
+  const ok = res.filter(Boolean);
+  if (!ok.length) throw ultimo || new Error("sin datos");
+  return ok;
 }
 
 async function pintarHist() {
-  const hoy = fechas().hoy, ayer = addDias(hoy, -1), meses = rango === "12";
-  const ini = rango === "7" ? addDias(hoy, -7) : rango === "30" ? addDias(hoy, -30) : addDias(hoy.slice(0, 8) + "01", -330).slice(0, 8) + "01";
-  const datos = await cargarRango(ini, ayer, meses ? "month" : "day");
+  const hoy = fechas().hoy, n = rango === "7" ? 7 : 30;
+  const dias = Array.from({length: n}, (_, k) => addDias(hoy, k - n));
+  const datos = await mediasPeriodo(dias);
   clasificar(datos);
-  const etiqueta = d => meses
-    ? new Date(d.f + "-01T12:00:00Z").toLocaleDateString(LOC(), {month: "long", year: "numeric", timeZone: "UTC"})
-    : fechaBonita(d.f);
   const media = datos.reduce((s, d) => s + d.p, 0) / datos.length;
   const ord = [...datos].sort((a, b) => a.p - b.p);
   const barato = ord[0], caro = ord[ord.length - 1];
   const filas = [...datos].reverse().map(d => `
     <li class="row ${d.c}">
-      <span class="hora">${etiqueta(d)}</span>
+      <span class="hora">${fechaBonita(d.f)}</span>
       <span class="bar" aria-hidden="true"><i style="width:${Math.max(4, d.p / caro.p * 100)}%"></i></span>
       <span class="txt">${cent(d.p)} ${t("cent")}<span class="eur">${t("w_" + d.c)}</span></span>
     </li>`).join("");
   const boton = (r, k) => `<button data-r="${r}" aria-pressed="${rango === r}">${t(k)}</button>`;
   $("contenido").innerHTML = `
-    <div class="tabs rango" role="group" aria-label="${t("aria_periodo")}">${boton("7", "p7")}${boton("30", "p30")}${boton("12", "p12")}</div>
+    <div class="tabs rango" role="group" aria-label="${t("aria_periodo")}">${boton("7", "p7")}${boton("30", "p30")}</div>
     <section class="hero" aria-label="${t("aria_resumen")}">
       <p class="when">${t("media_" + rango)}</p>
       <p class="verdict">${t("cent_solo", {c: cent(media)})}</p>
@@ -87,10 +98,10 @@ async function pintarHist() {
       <p class="advice">${t("media_nota")}</p>
     </section>
     <div class="two" style="margin-top:.75rem">
-      <div class="box cheap"><h3>${t("barato_" + (meses ? "mes" : "dia"))}</h3><p>${etiqueta(barato)}</p><p><strong>${cent(barato.p)} ${t("cent")}/kWh</strong></p></div>
-      <div class="box high"><h3>${t("caro_" + (meses ? "mes" : "dia"))}</h3><p>${etiqueta(caro)}</p><p><strong>${cent(caro.p)} ${t("cent")}/kWh</strong></p></div>
+      <div class="box cheap"><h3>${t("barato_dia")}</h3><p>${fechaBonita(barato.f)}</p><p><strong>${cent(barato.p)} ${t("cent")}/kWh</strong></p></div>
+      <div class="box high"><h3>${t("caro_dia")}</h3><p>${fechaBonita(caro.f)}</p><p><strong>${cent(caro.p)} ${t("cent")}/kWh</strong></p></div>
     </div>
-    <h2>${t("serie_" + (meses ? "mes" : "dia"))}</h2>
+    <h2>${t("serie_dia")}</h2>
     <ul class="rows">${filas}</ul>${leyenda()}
     <div class="box fecha" style="margin-top:1.5rem">
       <label for="fechaIn">${t("fecha_l")}</label>
