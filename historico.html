@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precio luz">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Histórico del precio de la luz</title>
+<meta name="description" content="Precios de la luz en España de días pasados, con datos oficiales de Red Eléctrica.">
+</head>
+<body data-title="t_hist" data-desc="d_hist">
+<main>
+  <div class="idioma" role="group" data-i18n-aria="aria_idioma" aria-label="Idioma">
+    <button data-lang="es" lang="es" aria-pressed="true">Castellano</button>
+    <button data-lang="gl" lang="gl" aria-pressed="false">Galego</button>
+  </div>
+  <a class="volver" href="index.html" data-i18n="volver_hoy">‹ Volver a hoy y mañana</a>
+  <h1 data-i18n="t_hist">Histórico del precio de la luz</h1>
+  <p class="sub" data-i18n="sub_hist">Mira cómo ha cambiado el precio en los últimos días y meses.</p>
+
+  <div id="contenido" aria-live="polite" style="margin-top:1rem"></div>
+
+  <section class="info">
+    <h2 style="color:var(--text)" data-i18n="how_h">¿Cómo se lee esto?</h2>
+    <p data-i18n="hhow1"></p>
+    <p data-i18n="hhow2"></p>
+  </section>
+
+  <p class="instalar-link"><span data-i18n="inst_q">¿Quieres añadirme a tu pantalla de inicio?</span> <a href="instalar.html" data-i18n="inst_a">Descubre cómo</a></p>
+
+  <footer>
+    <p data-i18n="foot_data"></p>
+    <p data-i18n="foot_by"></p>
+  </footer>
+</main>
+
+<script src="luz.js"></script>
+<script>
+let rango = "30", fechaElegida = null;
+const addDias = (f, n) => { const d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fechaBonita = (f, larga) => new Date(f + "T12:00:00Z").toLocaleDateString(LOC(), {day: "numeric", month: larga ? "long" : "short", timeZone: "UTC"});
+
+async function cargarRango(ini, fin, trunc) {
+  const clave = "r" + ini + fin + trunc;
+  if (cache[clave]) return cache[clave];
+  const r = await fetch(`${API}?start_date=${ini}T00:00&end_date=${fin}T23:59&time_trunc=${trunc}`);
+  if (!r.ok) throw new Error("http " + r.status);
+  const v = buscarPVPC(await r.json()).map(x => ({f: x.datetime.slice(0, trunc === "month" ? 7 : 10), p: x.value / 1000}));
+  return (cache[clave] = v);
+}
+
+async function pintarHist() {
+  const hoy = fechas().hoy, ayer = addDias(hoy, -1), meses = rango === "12";
+  const ini = rango === "7" ? addDias(hoy, -7) : rango === "30" ? addDias(hoy, -30) : addDias(hoy.slice(0, 8) + "01", -330).slice(0, 8) + "01";
+  const datos = await cargarRango(ini, ayer, meses ? "month" : "day");
+  clasificar(datos);
+  const etiqueta = d => meses
+    ? new Date(d.f + "-01T12:00:00Z").toLocaleDateString(LOC(), {month: "long", year: "numeric", timeZone: "UTC"})
+    : fechaBonita(d.f);
+  const media = datos.reduce((s, d) => s + d.p, 0) / datos.length;
+  const ord = [...datos].sort((a, b) => a.p - b.p);
+  const barato = ord[0], caro = ord[ord.length - 1];
+  const filas = [...datos].reverse().map(d => `
+    <li class="row ${d.c}">
+      <span class="hora">${etiqueta(d)}</span>
+      <span class="bar" aria-hidden="true"><i style="width:${Math.max(4, d.p / caro.p * 100)}%"></i></span>
+      <span class="txt">${cent(d.p)} ${t("cent")}<span class="eur">${t("w_" + d.c)}</span></span>
+    </li>`).join("");
+  const boton = (r, k) => `<button data-r="${r}" aria-pressed="${rango === r}">${t(k)}</button>`;
+  $("contenido").innerHTML = `
+    <div class="tabs rango" role="group" aria-label="${t("aria_periodo")}">${boton("7", "p7")}${boton("30", "p30")}${boton("12", "p12")}</div>
+    <section class="hero" aria-label="${t("aria_resumen")}">
+      <p class="when">${t("media_" + rango)}</p>
+      <p class="verdict">${t("cent_solo", {c: cent(media)})}</p>
+      <p class="price">${t("por_kwh")} <small>(${euro(media)} €/kWh)</small></p>
+      <p class="advice">${t("media_nota")}</p>
+    </section>
+    <div class="two" style="margin-top:.75rem">
+      <div class="box cheap"><h3>${t("barato_" + (meses ? "mes" : "dia"))}</h3><p>${etiqueta(barato)}</p><p><strong>${cent(barato.p)} ${t("cent")}/kWh</strong></p></div>
+      <div class="box high"><h3>${t("caro_" + (meses ? "mes" : "dia"))}</h3><p>${etiqueta(caro)}</p><p><strong>${cent(caro.p)} ${t("cent")}/kWh</strong></p></div>
+    </div>
+    <h2>${t("serie_" + (meses ? "mes" : "dia"))}</h2>
+    <ul class="rows">${filas}</ul>${leyenda()}
+    <div class="box fecha" style="margin-top:1.5rem">
+      <label for="fechaIn">${t("fecha_l")}</label>
+      <input type="date" id="fechaIn" max="${hoy}" min="2014-01-01" value="${fechaElegida || ""}">
+      <p class="sub">${t("fecha_n")}</p>
+    </div>`;
+  document.querySelectorAll(".rango button").forEach(b => b.onclick = () => { rango = b.dataset.r; mostrar(); });
+  $("fechaIn").onchange = e => { if (e.target.value) { fechaElegida = e.target.value; dia = "fecha"; mostrar(); } };
+}
+
+async function mostrar() {
+  $("contenido").innerHTML = '<div class="msg">' + t("loading") + '</div>';
+  try {
+    if (dia === "fecha") {
+      const datos = await cargar(fechaElegida);
+      pintar(datos, false, {pasado: true, etiqueta: t("del_fecha", {r: fechaBonita(fechaElegida, true)})});
+      $("volver").onclick = () => { dia = "hist"; mostrar(); };
+    } else {
+      await pintarHist();
+    }
+  } catch (e) { console.error(e); error(false, true, e); }
+}
+dia = "hist";
+iniciarIdioma();
+mostrar();
+</script>
+</body>
+</html>

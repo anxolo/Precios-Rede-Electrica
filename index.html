@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precio luz">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>¿Cuánto cuesta la luz?</title>
+<meta name="description" content="Mira el precio de la luz en España hora por hora, con datos oficiales de Red Eléctrica. Fácil de entender.">
+</head>
+<body data-title="t_hoy" data-desc="d_hoy">
+<main>
+  <div class="idioma" role="group" data-i18n-aria="aria_idioma" aria-label="Idioma">
+    <button data-lang="es" lang="es" aria-pressed="true">Castellano</button>
+    <button data-lang="gl" lang="gl" aria-pressed="false">Galego</button>
+  </div>
+  <h1 data-i18n="t_hoy">¿Cuánto cuesta la luz?</h1>
+  <p class="sub" data-i18n="sub_hoy">Precio de la luz en España, hora por hora.</p>
+
+  <div class="tabs" role="group" data-i18n-aria="aria_dia" aria-label="Elegir día">
+    <button id="bHoy" aria-pressed="true" data-i18n="hoy">Hoy</button>
+    <button id="bMan" aria-pressed="false" data-i18n="manana">Mañana</button>
+  </div>
+
+  <div id="contenido" aria-live="polite"></div>
+
+  <a class="hist-link" href="historico.html" data-i18n="hist_link">Ver el histórico: precios de otros días</a>
+
+  <section class="info">
+    <h2 style="color:var(--text)" data-i18n="how_h">¿Cómo se lee esto?</h2>
+    <p data-i18n="how1"></p>
+    <p data-i18n="how2"></p>
+    <p data-i18n="how3"></p>
+    <p data-i18n="how4"></p>
+  </section>
+
+  <p class="instalar-link"><span data-i18n="inst_q">¿Quieres añadirme a tu pantalla de inicio?</span> <a href="instalar.html" data-i18n="inst_a">Descubre cómo</a></p>
+
+  <footer>
+    <p data-i18n="foot_data"></p>
+    <p data-i18n="foot_by"></p>
+  </footer>
+</main>
+
+<script src="luz.js"></script>
+<script>
+async function mostrar() {
+  $("bHoy").setAttribute("aria-pressed", dia === "hoy");
+  $("bMan").setAttribute("aria-pressed", dia === "manana");
+  $("contenido").innerHTML = '<div class="msg">' + t("loading") + '</div>';
+  const f = fechas();
+  try {
+    const datos = await cargar(dia === "hoy" ? f.hoy : f.manana);
+    pintar(datos, dia === "hoy");
+  } catch (e) { console.error(e); error(dia === "manana", false, e); }
+}
+$("bHoy").onclick = () => { dia = "hoy"; mostrar(); };
+$("bMan").onclick = () => { dia = "manana"; mostrar(); };
+iniciarIdioma();
+mostrar();
+setInterval(() => { if (dia === "hoy" && cache[fechas().hoy]) pintar(cache[fechas().hoy], true); }, 60000);
+</script>
+</body>
+</html>

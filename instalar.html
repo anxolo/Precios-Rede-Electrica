@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precio luz">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Añadir a la pantalla de inicio</title>
+<meta name="description" content="Cómo poner esta web como una app en tu móvil u ordenador.">
+</head>
+<body data-title="t_inst" data-desc="d_inst">
+<main>
+  <div class="idioma" role="group" data-i18n-aria="aria_idioma" aria-label="Idioma">
+    <button data-lang="es" lang="es" aria-pressed="true">Castellano</button>
+    <button data-lang="gl" lang="gl" aria-pressed="false">Galego</button>
+  </div>
+  <a class="volver" href="index.html" data-i18n="volver_inicio">‹ Volver al inicio</a>
+  <h1 data-i18n="t_inst">Añadir a la pantalla de inicio</h1>
+  <p class="sub" data-i18n="sub_inst"></p>
+
+  <div class="box" id="yaApp" hidden style="margin-top:1rem"><strong data-i18n="inst_listo"></strong></div>
+
+  <div class="box" id="instalarAhora" hidden style="margin-top:1rem">
+    <p data-i18n="inst_btn_nota"></p>
+    <p><button class="boton" id="btnInstalar" data-i18n="btn_inst">Añadir ahora</button></p>
+  </div>
+
+  <h2 data-i18n="h_and"></h2>
+  <div class="box"><ol class="pasos">
+      <li data-i18n="and1"></li>
+      <li data-i18n="and2"></li>
+      <li data-i18n="and3"></li>
+      <li data-i18n="and4"></li>
+      <li data-i18n="and5"></li>
+  </ol></div>
+
+  <h2 data-i18n="h_ios"></h2>
+  <div class="box"><ol class="pasos">
+      <li data-i18n="ios1"></li>
+      <li data-i18n="ios2"></li>
+      <li data-i18n="ios3"></li>
+      <li data-i18n="ios4"></li>
+  </ol></div>
+
+  <h2 data-i18n="h_pc"></h2>
+  <div class="box"><ol class="pasos">
+      <li data-i18n="pc1"></li>
+      <li data-i18n="pc2"></li>
+      <li data-i18n="pc3"></li>
+      <li data-i18n="pc4"></li>
+  </ol></div>
+
+  <p class="sub" style="margin-top:1.5rem" data-i18n="inst_fin"></p>
+
+  <footer>
+    <p data-i18n="foot_data"></p>
+    <p data-i18n="foot_by"></p>
+  </footer>
+</main>
+
+<script src="luz.js"></script>
+<script>
+if (enApp()) document.getElementById("yaApp").hidden = false;
+document.getElementById("btnInstalar").onclick = async () => {
+  if (!avisoInstalar) return;
+  avisoInstalar.prompt();
+  await avisoInstalar.userChoice;
+  avisoInstalar = null;
+  document.getElementById("instalarAhora").hidden = true;
+};
+iniciarIdioma();
+if (avisoInstalar) document.getElementById("instalarAhora").hidden = false;
+</script>
+</body>
+</html>
